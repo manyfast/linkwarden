@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AccessToken } from "@linkwarden/prisma/client";
-import { useSession } from "./session";
+import { useSession } from "next-auth/react";
 
 const useTokens = () => {
   const { status } = useSession();

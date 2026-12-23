@@ -1,11 +1,7 @@
+import { JWT } from "next-auth/jwt";
 import { prisma } from "@linkwarden/prisma";
 
-export default async function isTokenRevoked(token: {
-  id: number;
-  jti?: string;
-  sessionId?: string;
-  sessionVersion?: number;
-}) {
+export default async function isTokenRevoked(token: JWT) {
   // Access tokens and app sessions are stored by their jti, web sessions only once they're signed out
   const accessToken = await prisma.accessToken.findUnique({
     where: {

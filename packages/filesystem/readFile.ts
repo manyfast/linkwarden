@@ -7,7 +7,6 @@ import {
 import fs from "fs";
 import path from "path";
 import s3Client from "./s3Client";
-import { storageFolder } from "./storageFolder";
 
 type ReturnContentTypes =
   | "text/plain"
@@ -79,7 +78,13 @@ export async function readFile(filePath: string) {
       };
     }
   } else {
-    const creationPath = path.join(storageFolder(), filePath);
+    const storagePath = process.env.STORAGE_FOLDER || "data";
+    const creationPath = path.join(
+      process.cwd(),
+      "../..",
+      storagePath,
+      filePath
+    );
 
     if (filePath.endsWith(".pdf")) {
       contentType = "application/pdf";

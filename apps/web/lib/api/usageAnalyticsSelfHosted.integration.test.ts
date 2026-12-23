@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Readable } from "stream";
 import crypto from "crypto";
-import { encodeLegacyToken } from "./auth/legacyToken";
+import { encode, JWT } from "next-auth/jwt";
 
 // A self-hosted instance has no PostHog key or host. Every route that records
 // usage analytics on Linkwarden Cloud runs here against a real database
@@ -96,13 +96,13 @@ const call = (handler: any, request: Request = {}, req?: any) =>
 
 const signedIn = async (userId: number): Promise<Request> => ({
   cookies: {
-    [COOKIE]: await encodeLegacyToken({
+    [COOKIE]: await encode({
       token: {
         id: userId,
         sub: userId,
         sessionId: crypto.randomUUID(),
         sessionVersion: 0,
-      },
+      } as JWT,
       secret: SECRET,
     }),
   },

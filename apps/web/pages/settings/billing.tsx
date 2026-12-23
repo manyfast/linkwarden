@@ -9,7 +9,7 @@ import { useUsers } from "@linkwarden/router/users";
 import DeleteUserModal from "@/components/ModalContent/DeleteUserModal";
 import { useUser } from "@linkwarden/router/user";
 import clsx from "clsx";
-import { sendInvite } from "@/lib/client/auth";
+import { signIn } from "next-auth/react";
 import toast from "react-hot-toast";
 import {
   DropdownMenu,
@@ -271,10 +271,11 @@ const Page: NextPageWithLayout = () => {
                               <>
                                 <DropdownMenuItem
                                   onClick={() => {
-                                    sendInvite(
-                                      user.email,
-                                      "/member-onboarding"
-                                    ).then(() =>
+                                    signIn("invite", {
+                                      email: user.email,
+                                      callbackUrl: "/member-onboarding",
+                                      redirect: false,
+                                    }).then(() =>
                                       toast.success(t("resend_invite_success"))
                                     );
                                   }}

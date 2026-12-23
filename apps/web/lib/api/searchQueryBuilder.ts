@@ -453,14 +453,10 @@ function operatorFilter(
         ? `NOT description = "${escapeForMeilisearch(value)}"`
         : `description = "${escapeForMeilisearch(value)}"`;
 
-    case "type": {
-      // HTML files kept without an address are stored as "monolith" links, but
-      // their badge says "html"
-      const type = value.toLowerCase() === "html" ? "monolith" : value;
+    case "type":
       return isNegative
-        ? `NOT type = "${escapeForMeilisearch(type)}"`
-        : `type = "${escapeForMeilisearch(type)}"`;
-    }
+        ? `NOT type = "${escapeForMeilisearch(value)}"`
+        : `type = "${escapeForMeilisearch(value)}"`;
 
     case "collection":
       return isNegative

@@ -1,7 +1,6 @@
 import fs from "fs";
 import path from "path";
 import s3Client from "./s3Client";
-import { storageFolder } from "./storageFolder";
 import { removeFile } from "./removeFile";
 
 export async function moveFile(from: string, to: string) {
@@ -26,7 +25,10 @@ export async function moveFile(from: string, to: string) {
       console.log("Error:", err);
     }
   } else {
-    const directory = (file: string) => path.join(storageFolder(), file);
+    const storagePath = process.env.STORAGE_FOLDER || "data";
+
+    const directory = (file: string) =>
+      path.join(process.cwd(), "../..", storagePath, file);
 
     if (fs.existsSync(directory(from))) {
       fs.rename(directory(from), directory(to), (err) => {

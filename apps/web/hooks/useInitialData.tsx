@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSession } from "@linkwarden/router/session";
+import { useSession } from "next-auth/react";
 import useLocalSettingsStore from "@/store/localSettings";
 
 export default function useInitialData() {

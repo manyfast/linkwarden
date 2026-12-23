@@ -92,13 +92,7 @@ function LinkMasonry({
           className="rounded-xl cursor-pointer"
           onClick={() =>
             !editMode &&
-            openLink(
-              link,
-              user,
-              () => setLinkModal(true),
-              setScriptWarningUrl,
-              isPublicRoute
-            )
+            openLink(link, user, () => setLinkModal(true), setScriptWarningUrl)
           }
           {...listeners}
           {...attributes}

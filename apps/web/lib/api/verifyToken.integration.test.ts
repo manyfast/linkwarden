@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import bcrypt from "bcrypt";
-import { encodeLegacyToken } from "./auth/legacyToken";
-import { createWebSession } from "./auth/authTestServer";
+import { encode } from "next-auth/jwt";
 
 vi.mock("next-i18next.config", () => ({
   i18n: { locales: ["en"] },
@@ -61,21 +60,21 @@ const bearer = (token: string) =>
     cookies: {},
   }) as any;
 
-// What NextAuth kept in the session cookie of a browser that signed in before Better Auth
+// What next-auth keeps in the session cookie of a signed in browser
 const webSession = async (userId: number, claims = {}) => {
   const cookieName = process.env.NEXTAUTH_URL?.startsWith("https://")
     ? "__Secure-next-auth.session-token"
     : "next-auth.session-token";
 
-  const token = await encodeLegacyToken({
+  const token = await encode({
     token: { id: userId, sub: userId, ...claims },
+    secret: process.env.NEXTAUTH_SECRET as string,
   });
 
   return { headers: {}, cookies: { [cookieName]: token } } as any;
 };
 
-// An API token, an app session (mobile/extension), a web session and a
-// NextAuth web session from before Better Auth
+// An API token, an app session (mobile/extension) and a web session cookie
 const signInEverywhere = async (userId: number) => {
   const apiToken = await postToken(
     { name: `token_${Math.random().toString(16).slice(2)}`, expires: 0 },
@@ -86,7 +85,6 @@ const signInEverywhere = async (userId: number) => {
   return {
     apiToken: bearer((apiToken.response as any).secretKey),
     appSession: bearer((appSession.response as any).token),
-    betterAuthSession: (await createWebSession(userId)) as any,
     webSession: await webSession(userId),
   };
 };
@@ -188,30 +186,6 @@ describe("session revocation", () => {
     expect(await verifyToken({ req: sessions.apiToken })).toBe(
       "Your session has expired, please log in again."
     );
-    expect(await isSignedIn(sessions.apiToken)).toBe(false);
-    expect(await isSignedIn(sessions.appSession)).toBe(false);
-    expect(await isSignedIn(sessions.betterAuthSession)).toBe(false);
-    expect(await isSignedIn(sessions.webSession)).toBe(false);
-  });
-
-  it("keeps the web session that changed the password", async () => {
-    const user = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-    const current = await verifyToken({ req: sessions.betterAuthSession });
-
-    const changed = await updateUserById(
-      user.id,
-      {
-        username: user.username,
-        email: user.email,
-        oldPassword: OLD_PASSWORD,
-        newPassword: NEW_PASSWORD,
-      } as any,
-      typeof current === "string" ? undefined : current.sessionRowId
-    );
-    expect(changed.status).toBe(200);
-
-    expect(await isSignedIn(sessions.betterAuthSession)).toBe(true);
     expect(await isSignedIn(sessions.apiToken)).toBe(false);
     expect(await isSignedIn(sessions.appSession)).toBe(false);
     expect(await isSignedIn(sessions.webSession)).toBe(false);
@@ -349,42 +323,6 @@ describe("session revocation", () => {
 
     expect(await isSignedIn(sessions.apiToken)).toBe(false);
     expect(await isSignedIn(sessions.appSession)).toBe(true);
-    expect(await isSignedIn(sessions.betterAuthSession)).toBe(true);
     expect(await isSignedIn(sessions.webSession)).toBe(true);
-  });
-
-  it("tells a Better Auth session from the others", async () => {
-    const user = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-
-    expect(
-      await verifyToken({ req: sessions.betterAuthSession })
-    ).toMatchObject({
-      id: user.id,
-      source: "session",
-    });
-    expect(await verifyToken({ req: sessions.webSession })).toMatchObject({
-      id: user.id,
-      source: "legacy",
-    });
-  });
-
-  it("lets a Bearer token outrank any cookie the request carries", async () => {
-    const user = await createTestUser();
-    const otherUser = await createTestUser();
-    const sessions = await signInEverywhere(user.id);
-    const otherSessions = await signInEverywhere(otherUser.id);
-
-    const token = await verifyToken({
-      req: {
-        headers: {
-          ...sessions.betterAuthSession.headers,
-          authorization: otherSessions.appSession.headers.authorization,
-        },
-        cookies: sessions.betterAuthSession.cookies,
-      } as any,
-    });
-
-    expect(token).toMatchObject({ id: otherUser.id, source: "legacy" });
   });
 });

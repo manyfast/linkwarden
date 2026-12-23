@@ -1,5 +1,4 @@
-// Sends COUNT wrong passwords for USERNAME, so the next sign-in from this
-// machine has to wait.
+// Sends COUNT wrong passwords for USERNAME, so its next sign-in has to wait.
 let failed = 0;
 
 for (let i = 0; i < Number(COUNT); i++) {

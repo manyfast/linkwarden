@@ -1,14 +1,14 @@
 import { GetServerSideProps } from "next";
 import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import { i18n } from "next-i18next.config";
-import getTokenFromRequest from "@/lib/api/getTokenFromRequest";
+import { getToken } from "next-auth/jwt";
 import { prisma } from "@linkwarden/prisma";
 
 const getServerSideProps: GetServerSideProps = async (ctx) => {
   const acceptLanguageHeader = ctx.req.headers["accept-language"];
   const availableLanguages = i18n.locales;
 
-  const token = await getTokenFromRequest(ctx.req);
+  const token = await getToken({ req: ctx.req });
 
   if (token) {
     const user = await prisma.user.findUnique({

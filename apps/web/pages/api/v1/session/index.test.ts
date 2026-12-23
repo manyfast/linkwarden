@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import verifyByCredentials from "@/lib/api/verifyByCredentials";
 import createSession from "@/lib/api/controllers/session/createSession";
-import { limitPasswordAttempts } from "@/lib/api/auth/passwordAttemptLimit";
 import handler from "./index";
 
 vi.mock("@/lib/api/verifyByCredentials", () => ({
@@ -10,10 +9,6 @@ vi.mock("@/lib/api/verifyByCredentials", () => ({
 
 vi.mock("@/lib/api/controllers/session/createSession", () => ({
   default: vi.fn(),
-}));
-
-vi.mock("@/lib/api/auth/passwordAttemptLimit", () => ({
-  limitPasswordAttempts: vi.fn(),
 }));
 
 const createMockResponse = () => {
@@ -42,14 +37,13 @@ const createMockResponse = () => {
 };
 
 const request = (body: Record<string, unknown>) =>
-  ({ method: "POST", body, headers: {} }) as any;
+  ({ method: "POST", body }) as any;
 
 const user = { id: 4, email: "user@lab.test" } as any;
 
 describe("/api/v1/session", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_CREDENTIALS_ENABLED", "");
-    vi.mocked(limitPasswordAttempts).mockReturnValue({ allowed: true });
     vi.mocked(createSession).mockResolvedValue({
       status: 200,
       response: { token: "session-token" },
@@ -162,34 +156,22 @@ describe("/api/v1/session", () => {
     expect(createSession).not.toHaveBeenCalled();
   });
 
-  it("asks to wait with a 429 and Retry-After, without checking the password, after too many attempts", async () => {
-    vi.mocked(limitPasswordAttempts).mockReturnValue({
-      allowed: false,
+  it("asks to wait with a 429 and Retry-After after too many wrong passwords", async () => {
+    vi.mocked(verifyByCredentials).mockResolvedValue({
+      status: "too_many_attempts",
+      response: "Too many incorrect passwords. Please try again in 7 seconds.",
       retryAfter: 7,
-      message: "Too many attempts. Please try again in 7 seconds.",
     });
     const { res, state } = createMockResponse();
-    const req = request({ username: "user", password: "Passw0rd!" });
 
-    await handler(req, res);
+    await handler(request({ username: "user", password: "Passw0rd!" }), res);
 
-    expect(limitPasswordAttempts).toHaveBeenCalledWith(req.headers, "session");
     expect(state.statusCode).toBe(429);
     expect(state.headers["Retry-After"]).toBe("7");
     expect(state.jsonBody).toEqual({
-      response: "Too many attempts. Please try again in 7 seconds.",
+      response: "Too many incorrect passwords. Please try again in 7 seconds.",
       code: "TOO_MANY_ATTEMPTS",
     });
-    expect(verifyByCredentials).not.toHaveBeenCalled();
     expect(createSession).not.toHaveBeenCalled();
-  });
-
-  it("doesn't count a request it turns away before checking the password", async () => {
-    const { res, state } = createMockResponse();
-
-    await handler(request({ username: "user", password: "short" }), res);
-
-    expect(state.statusCode).toBe(400);
-    expect(limitPasswordAttempts).not.toHaveBeenCalled();
   });
 });

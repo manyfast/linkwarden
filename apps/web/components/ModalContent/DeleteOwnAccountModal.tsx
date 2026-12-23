@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { toast } from "react-hot-toast";
-import { useSession } from "@linkwarden/router/session";
-import { signOut } from "@/lib/client/auth";
+import { signOut, useSession } from "next-auth/react";
 import { useTranslation } from "next-i18next";
 import { useUser } from "@linkwarden/router/user";
 import Modal from "../Modal";

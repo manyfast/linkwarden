@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import http from "node:http";
 import { AddressInfo } from "node:net";
 import { Browser, chromium, Frame, Page } from "playwright";
@@ -17,6 +25,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 const choose = `<script>
@@ -175,6 +187,22 @@ describe("clearCookieBanners", () => {
     const started = Date.now();
     expect(await clearCookieBanners(page)).toBe(false);
     expect(Date.now() - started).toBeLessThan(2_500);
+    await context.close();
+  });
+
+  it("leaves banners alone when DISABLE_COOKIE_BANNER_REMOVAL is true", async (ctx) => {
+    if (!browser) return ctx.skip();
+    vi.stubEnv("DISABLE_COOKIE_BANNER_REMOVAL", "true");
+    const { context, page } = await open("https://blog.test/", {
+      "https://blog.test/": `<p>A post</p>${unknownBanner(["Accept all"])}`,
+    });
+
+    expect(await clearCookieBanners(page)).toBe(false);
+    expect(await choice(page)).toBeUndefined();
+    expect(await page.locator("#notice").count()).toBe(1);
+    expect(
+      await page.evaluate(() => typeof (window as any).autoconsentSendMessage)
+    ).toBe("undefined");
     await context.close();
   });
 

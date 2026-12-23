@@ -12,7 +12,7 @@ import {
   TagRequestQuery,
   TagSort,
 } from "@linkwarden/types/global";
-import { useSession } from "./session";
+import { useSession } from "next-auth/react";
 import { ArchivalTagOption } from "@linkwarden/types/inputSelect";
 import {
   MergeTagsSchemaType,

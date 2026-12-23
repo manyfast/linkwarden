@@ -1,6 +1,6 @@
 import { RssSubscription } from "@linkwarden/prisma/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useSession } from "./session";
+import { useSession } from "next-auth/react";
 
 interface RssSubscriptionWithCollectionName extends RssSubscription {
   collection: {

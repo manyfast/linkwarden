@@ -1,7 +1,6 @@
 import fs from "fs";
 import path from "path";
 import s3Client from "./s3Client";
-import { storageFolder } from "./storageFolder";
 import {
   DeleteObjectsCommand,
   DeleteObjectsCommandInput,
@@ -52,7 +51,13 @@ export async function removeFolder({ filePath }: { filePath: string }) {
       console.log("Error", err);
     }
   } else {
-    const creationPath = path.join(storageFolder(), filePath);
+    const storagePath = process.env.STORAGE_FOLDER || "data";
+    const creationPath = path.join(
+      process.cwd(),
+      "../..",
+      storagePath,
+      filePath
+    );
 
     try {
       fs.rmdirSync(creationPath, { recursive: true });

@@ -1,6 +1,6 @@
 import ProfilePhoto from "./ProfilePhoto";
 import Link from "next/link";
-import { signOut } from "@/lib/client/auth";
+import { signOut } from "next-auth/react";
 import { useTranslation } from "next-i18next";
 import { useUpdateUserPreference, useUser } from "@linkwarden/router/user";
 import { useConfig } from "@linkwarden/router/config";

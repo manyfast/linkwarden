@@ -13,13 +13,18 @@ import {
   MobileAuth,
   TagIncludingLinkCount,
 } from "@linkwarden/types/global";
-import { useSession } from "./session";
+import { useSession } from "next-auth/react";
 import {
   LinkArchiveActionSchemaType,
   PostLinkSchemaType,
 } from "@linkwarden/lib/schemaValidation";
 import getFormatFromContentType from "@linkwarden/lib/getFormatFromContentType";
-import { uploadFileForm } from "@linkwarden/lib/uploadFileForm";
+import getLinkTypeFromFormat from "@linkwarden/lib/getLinkTypeFromFormat";
+import {
+  getSavedPageTitle,
+  getSavedPageUrl,
+  SAVED_PAGE_HEAD_BYTES,
+} from "@linkwarden/lib/savedPage";
 import {
   anyPreservationPending,
   isPreservationPending,
@@ -1070,27 +1075,62 @@ const useUploadFile = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      link,
-      file,
-    }: {
-      link: PostLinkSchemaType;
-      file: File;
-    }) => {
-      // The Link is only created once its file is accepted
-      const { path, body } = await uploadFileForm(link, file);
+    mutationFn: async ({ link, file }: any) => {
+      let format = getFormatFromContentType(file?.type);
+      let linkType = getLinkTypeFromFormat(format);
 
-      const response = await fetch(path, { body, method: "POST" });
+      // An HTML file that says which page it was saved from gets that page's
+      // address, and is preserved from the file like a SingleFile upload.
+      // Without one it's kept as a file of its own, like a PDF.
+      const head =
+        format === ArchivedFormat.monolith
+          ? await file.slice(0, SAVED_PAGE_HEAD_BYTES).text()
+          : "";
+      const url = head ? getSavedPageUrl(head) : null;
 
-      // A proxy in front of the server can turn a large upload down with a
-      // page of its own
-      const data = await response.json().catch(() => null);
+      const response = await fetch("/api/v1/links", {
+        body: JSON.stringify(
+          url
+            ? {
+                ...link,
+                url,
+                name: link.name || getSavedPageTitle(head) || undefined,
+              }
+            : {
+                ...link,
+                type: linkType,
+                name: link.name ? link.name : file.name,
+              }
+        ),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        method: "POST",
+      });
 
-      if (!response.ok)
-        throw new Error(
-          data?.response ||
-            `Sorry, we couldn't process your file (${response.status}).`
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.response);
+
+      if (response.ok) {
+        const formBody = new FormData();
+        file && formBody.append("file", file);
+
+        const upload = await fetch(
+          `/api/v1/archives/${(data as any).response.id}?format=${format}`,
+          {
+            body: formBody,
+            method: "POST",
+          }
         );
+
+        // The Link as the upload left it, with its file, keeping the tags and
+        // collection only the first response has
+        if (upload.ok) {
+          const uploaded = await upload.json();
+          return { ...data.response, ...uploaded.response };
+        }
+      }
 
       return data.response;
     },

@@ -29,11 +29,7 @@ const suites = {
       Web: ["apps/web/"],
       Extension: ["apps/extension/"],
       Mobile: ["apps/mobile/"],
-      "Worker and packages": [
-        "apps/worker/",
-        "packages/",
-        "dockerfile.test.ts",
-      ],
+      "Worker and packages": ["apps/worker/", "packages/"],
     },
   },
   integration: {
@@ -50,10 +46,9 @@ const suites = {
       path.endsWith(".spec.ts") && !path.startsWith("tests/email/"),
     areas: {
       Login: [
-        "tests/public/auth-compat.spec.ts",
         "tests/public/login.spec.ts",
         "tests/public/password-change-notice.spec.ts",
-        "tests/public/preference-saves.spec.ts",
+        "tests/public/password-retries.spec.ts",
       ],
       Permissions: [
         "tests/public/archive-upload-permissions.spec.ts",
@@ -61,15 +56,12 @@ const suites = {
         "tests/public/drawer-dropdowns.spec.ts",
         "tests/public/link-update-permissions.spec.ts",
         "tests/public/session-revocation.spec.ts",
-        "tests/public/storage-paths.spec.ts",
         "tests/public/upload-file.spec.ts",
       ],
       "Search and no-email": [
-        "tests/public/archive-settings.spec.ts",
         "tests/public/link-card-placeholders.spec.ts",
         "tests/public/no-email.spec.ts",
         "tests/public/public-collection-links.spec.ts",
-        "tests/public/public-preserved-formats.spec.ts",
         "tests/public/search-query.spec.ts",
         "tests/public/usage-analytics.spec.ts",
         "tests/public/usage-analytics-privacy.spec.ts",

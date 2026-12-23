@@ -1,5 +1,4 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { fromNodeHeaders } from "better-auth/node";
 import getUserById from "@/lib/api/controllers/users/userId/getUserById";
 import updateUserById from "@/lib/api/controllers/users/userId/updateUserById";
 import deleteUserById from "@/lib/api/controllers/users/userId/deleteUserById";
@@ -7,48 +6,10 @@ import { prisma } from "@linkwarden/prisma";
 import verifySubscription from "@/lib/api/billing/verifySubscription";
 import { isStoreBillingConfigured } from "@/lib/api/billing/syncStoreSubscription";
 import verifyToken from "@/lib/api/verifyToken";
-import { auth } from "@/lib/api/auth";
-import { limitPasswordAttempts } from "@/lib/api/auth/passwordAttemptLimit";
+import setSessionCookie from "@/lib/api/setSessionCookie";
 
 const BILLING_ENABLED =
   Boolean(process.env.STRIPE_SECRET_KEY) || isStoreBillingConfigured();
-
-const hasPassword = (value: unknown) => typeof value === "string" && !!value;
-
-// The password prompts in the settings (changing the email or password,
-// deleting the account) get the same limit as signing in
-function tooManyPasswordAttempts(req: NextApiRequest, res: NextApiResponse) {
-  const limit = limitPasswordAttempts(req.headers, "account-password");
-
-  if (limit.allowed) return false;
-
-  res.setHeader("Retry-After", String(limit.retryAfter));
-  res.status(429).json({ response: limit.message });
-  return true;
-}
-
-// Moves the browser that changed the password to a new session, so a copy of
-// its old cookie stops working like every other session did
-async function renewWebSession(
-  req: NextApiRequest,
-  res: NextApiResponse,
-  sessionRowId?: string
-) {
-  try {
-    const { headers } = await auth.api.rotateSession({
-      headers: fromNodeHeaders(req.headers),
-      returnHeaders: true,
-    });
-
-    res.setHeader("Set-Cookie", headers.getSetCookie());
-  } catch (error) {
-    console.log("Couldn't renew the session after a password change:", error);
-
-    // Signed out rather than left on a session someone may have copied
-    if (sessionRowId)
-      await prisma.session.deleteMany({ where: { id: sessionRowId } });
-  }
-}
 
 export default async function users(req: NextApiRequest, res: NextApiResponse) {
   const token = await verifyToken({ req });
@@ -74,10 +35,8 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
 
   const userId = token.id;
 
-  // Only DELETE lets the server admin act on another user. Reading and
-  // changing an account is for its owner.
   if (req.method === "GET") {
-    if (userId !== queryId)
+    if (userId !== queryId && !isServerAdmin)
       return res.status(401).json({ response: "Permission denied." });
 
     const users = await getUserById(userId);
@@ -118,7 +77,7 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
   }
 
   if (req.method === "PUT") {
-    if (userId !== queryId)
+    if (userId !== queryId && !isServerAdmin)
       return res.status(401).json({ response: "Permission denied." });
 
     if (process.env.NEXT_PUBLIC_DEMO === "true")
@@ -127,26 +86,25 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
           "This action is disabled because this is a read-only demo of Linkwarden.",
       });
 
-    if (
-      (hasPassword(req.body?.password) || hasPassword(req.body?.oldPassword)) &&
-      tooManyPasswordAttempts(req, res)
-    )
-      return;
+    const updated = await updateUserById(userId, req.body);
 
-    // A changed password signs out every other session, and the browser that
-    // changed it carries on with a new one
-    const updated = await updateUserById(
-      userId,
-      req.body,
-      token.source === "session" ? token.sessionRowId : undefined
-    );
-
+    // Changing the password revokes this web session too, so give it a new cookie to stay signed in
     if (
       updated.status === 200 &&
-      hasPassword(req.body?.newPassword) &&
-      token.source === "session"
-    )
-      await renewWebSession(req, res, token.sessionRowId);
+      req.body.newPassword &&
+      !req.headers.authorization?.startsWith("Bearer ")
+    ) {
+      const { sessionVersion } = await prisma.user.findUniqueOrThrow({
+        where: {
+          id: userId,
+        },
+        select: {
+          sessionVersion: true,
+        },
+      });
+
+      await setSessionCookie(req, res, { ...token, sessionVersion });
+    }
 
     return res.status(updated.status).json({ response: updated.response });
   } else if (req.method === "DELETE") {
@@ -155,9 +113,6 @@ export default async function users(req: NextApiRequest, res: NextApiResponse) {
         response:
           "This action is disabled because this is a read-only demo of Linkwarden.",
       });
-
-    if (hasPassword(req.body?.password) && tooManyPasswordAttempts(req, res))
-      return;
 
     const updated = await deleteUserById(
       userId,
